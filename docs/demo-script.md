@@ -64,6 +64,11 @@ right-click → *Follow → HTTP Stream*.
 
 ---
 
+### Bonus talking point (if someone asks "did Trivy ever find anything?")
+Yes, real ones, while building this project: a **CRITICAL CVE in `brotli-libs`** in the nginx base image
+(fixed with `apk upgrade` in every Dockerfile) and a **CRITICAL Go stdlib CVE in `gosu`** inside the official
+PostgreSQL image (fixed by replacing it with `su-exec`). The pipeline refused to deploy until both were fixed.
+
 ### Backup plan
 If the GREEN pipeline is too slow live, run it **before** the demo and only show the result (stage view + ZAP report),
 then run `apply-fix` live just to show the diff (`git show --stat`).
