@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SecureBank Login</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="card">
+    <h1>SecureBank</h1>
+    <p class="sub">DevSecOps demo application</p>
+    <form id="login-form" autocomplete="off">
+      <label for="username">Username</label>
+      <input id="username" name="username" required maxlength="64">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" required maxlength="64">
+      <button type="submit">Log in</button>
+    </form>
+    <p id="result" role="status"></p>
+    <p id="protocol" class="protocol"></p>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

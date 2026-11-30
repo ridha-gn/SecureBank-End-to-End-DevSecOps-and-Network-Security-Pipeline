@@ -1,0 +1,73 @@
+# =====================================================================
+#  SECURE deployment (the one Jenkins deploys)
+#
+#   Internet ──443──▶ firewall ──▶ frontend ──▶ backend ──▶ db
+#                    [edge net]    [edge+app]   [app+data]  [data]
+#
+#  - Only the firewall publishes ports (80 -> redirect, 443 -> HTTPS)
+#  - "app" and "data" networks are internal: no access from outside
+#  - The DB password comes from Jenkins Credentials (env var), not from git
+# =====================================================================
+name: devsecops
+
+services:
+  firewall:
+    build: ./firewall
+    image: devsecops/firewall:latest
+    ports:
+      - "80:8080"
+      - "443:8443"
+    depends_on:
+      frontend:
+        condition: service_healthy
+    networks: [edge]
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    image: devsecops/frontend:latest
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 5s
+      retries: 10
+    networks: [edge, app]
+    read_only: true
+    tmpfs: [/tmp]
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    image: devsecops/backend:latest
+    environment:
+      DB_HOST: db
+      DB_NAME: appdb
+      DB_USER: appuser
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is not set - it must come from Jenkins credentials}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [app, data]
+    read_only: true
+    tmpfs: [/tmp]
+    restart: unless-stopped
+
+  db:
+    build: ./db
+    image: devsecops/db:latest
+    environment:
+      POSTGRES_DB: appdb
+      POSTGRES_USER: appuser
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is not set - it must come from Jenkins credentials}
+    networks: [data]
+    restart: unless-stopped
+
+networks:
+  edge:
+    name: devsecops_edge      # the DAST scanner joins this network
+  app:
+    internal: true
+  data:
+    internal: true

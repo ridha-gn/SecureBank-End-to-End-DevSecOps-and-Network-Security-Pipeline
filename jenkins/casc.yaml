@@ -1,0 +1,52 @@
+# Jenkins Configuration as Code: everything is ready when Jenkins starts.
+# Values like ${DB_PASSWORD} are read from jenkins/.env (created by scripts/setup.ps1, never committed).
+jenkins:
+  systemMessage: "DevSecOps demo - run the 'devsecops-pipeline' job"
+  numExecutors: 2
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "admin"
+          password: "${JENKINS_ADMIN_PASSWORD}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+# The DB password is stored as a Jenkins secret (masked as **** in the logs)
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - string:
+              scope: GLOBAL
+              id: "db-password"
+              description: "PostgreSQL password for the app"
+              secret: "${DB_PASSWORD}"
+
+security:
+  globalJobDslSecurityConfiguration:
+    useScriptSecurity: false
+
+unclassified:
+  location:
+    url: "http://localhost:8081/"
+
+# The pipeline job: reads the Jenkinsfile from the project's local git repo
+jobs:
+  - script: >
+      pipelineJob('devsecops-pipeline') {
+        description('Secret scan -> SAST -> Build -> Image scan -> Deploy behind firewall -> DAST')
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('file:///project') }
+                branch('*/main')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(false)
+          }
+        }
+      }

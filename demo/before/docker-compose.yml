@@ -1,0 +1,35 @@
+# =====================================================================
+#  INSECURE deployment - used ONLY for the "before" part of the demo
+#
+#  What is wrong here (on purpose):
+#   - plain HTTP on port 8080 -> passwords travel in clear text (Wireshark!)
+#   - every service publishes a port, even the DATABASE (5432)
+#   - one flat network: if one container is hacked, all are reachable
+#   - DB password written in clear text in this file
+# =====================================================================
+name: devsecops-before
+
+services:
+  frontend:
+    build: ../../frontend
+    ports:
+      - "8080:8080"
+    depends_on: [backend]
+
+  backend:
+    build: ../../backend
+    ports:
+      - "5000:5000"
+    environment:
+      DB_HOST: db
+      DB_PASSWORD: "SuperSecret123!"
+    depends_on: [db]
+
+  db:
+    build: ../../db
+    ports:
+      - "5432:5432"          # database open to the whole network!
+    environment:
+      POSTGRES_DB: appdb
+      POSTGRES_USER: appuser
+      POSTGRES_PASSWORD: "SuperSecret123!"

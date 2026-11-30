@@ -1,0 +1,10 @@
+# secrets - never commit
+.env
+jenkins/.env
+
+# scan reports
+reports/
+
+__pycache__/
+*.pyc
+.venv/

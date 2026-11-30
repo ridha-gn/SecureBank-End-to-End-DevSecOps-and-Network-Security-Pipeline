@@ -1,0 +1,45 @@
+# Custom Semgrep rules (offline, deterministic) for the demo
+rules:
+  - id: sql-injection-string-formatting
+    message: >-
+      SQL query built with string formatting (f-string, %, +, .format).
+      User input can change the query = SQL injection.
+      Fix: use a parameterized query, e.g. cur.execute("... WHERE id = %s", (value,))
+    severity: ERROR
+    languages: [python]
+    metadata:
+      cwe: "CWE-89: SQL Injection"
+      owasp: "A03:2021 - Injection"
+    pattern-either:
+      - pattern: $CUR.execute(f"...", ...)
+      - pattern: $CUR.execute("..." % $X, ...)
+      - pattern: $CUR.execute("..." + $X, ...)
+      - pattern: $CUR.execute("...".format(...), ...)
+      - pattern: |
+          $Q = f"..."
+          ...
+          $CUR.execute($Q, ...)
+
+  - id: flask-debug-enabled
+    message: >-
+      Flask debug mode gives anyone an interactive Python console (remote code execution).
+      Fix: never use debug=True outside a developer laptop; run with Gunicorn.
+    severity: ERROR
+    languages: [python]
+    metadata:
+      cwe: "CWE-489: Active Debug Code"
+    pattern: $APP.run(..., debug=True, ...)
+
+  - id: hardcoded-db-password
+    message: >-
+      Database password written in the source code. Fix: read it from an
+      environment variable / secret manager (Jenkins Credentials here).
+    severity: ERROR
+    languages: [python]
+    metadata:
+      cwe: "CWE-798: Hard-coded Credentials"
+    patterns:
+      - pattern: $NAME = "..."
+      - metavariable-regex:
+          metavariable: $NAME
+          regex: (?i).*(password|passwd|secret).*
