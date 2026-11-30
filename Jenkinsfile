@@ -50,13 +50,17 @@ pipeline {
         stage('SAST (Bandit + Semgrep)') {
             steps {
                 catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+                    // Both tools always run; the stage fails if either one finds something
                     sh '''
+                        rc=0
                         echo "===== Bandit (Python security linter) ====="
                         bandit -r backend -f html -o reports/bandit.html --exit-zero
-                        bandit -r backend -ll
+                        bandit -r backend -ll || rc=1
 
                         echo "===== Semgrep (custom security rules) ====="
-                        semgrep scan --config .semgrep/ --error --metrics=off backend
+                        semgrep scan --config .semgrep/ --error --metrics=off --disable-version-check backend || rc=1
+
+                        exit $rc
                     '''
                 }
             }

@@ -11,6 +11,12 @@ rules:
       cwe: "CWE-89: SQL Injection"
       owasp: "A03:2021 - Injection"
     pattern-either:
+      # f-string, also when split over several lines: f"SELECT ..." f"WHERE x = '{user}'"
+      - patterns:
+          - pattern: $CUR.execute($SQL, ...)
+          - metavariable-regex:
+              metavariable: $SQL
+              regex: (?s)^\s*f["']
       - pattern: $CUR.execute(f"...", ...)
       - pattern: $CUR.execute("..." % $X, ...)
       - pattern: $CUR.execute("..." + $X, ...)
