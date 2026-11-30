@@ -1,12 +1,15 @@
 """
-Backend API  -  VERSION 2 (FIXED)
+Backend API  -  VERSION 1 (INSECURE ON PURPOSE)
 
-What changed compared to version 1:
-  [FIX 1] Password comes from an environment variable (stored in Jenkins Credentials),
-          never from the source code.
-  [FIX 2] Parameterized query: user input is sent as DATA, never as SQL code.
-  [FIX 3] No Flask debug server: the container runs Gunicorn (production server).
-  [BONUS] Basic input validation + generic error messages.
+This is the "before" code used in the demo. It contains 3 classic bugs
+that the Jenkins pipeline will catch:
+
+  [VULN 1] Hardcoded database password      -> caught by Gitleaks (secret scan)
+  [VULN 2] SQL injection in the login query -> caught by Bandit + Semgrep (SAST)
+  [VULN 3] Flask debug mode on all interfaces -> caught by Bandit (SAST)
+
+The fixed version lives in demo/fix/backend/app.py and is applied with
+scripts/apply-fix.ps1
 """
 import os
 
@@ -15,10 +18,8 @@ from flask import Flask, jsonify, request
 
 app = Flask(__name__)
 
-# [FIX 1] Secret injected at runtime (Jenkins credential -> docker compose -> env var)
-DB_PASSWORD = os.environ["DB_PASSWORD"]
-
-MAX_FIELD_LENGTH = 64
+# [VULN 1] Secret written directly in the source code (ends up in git history!)
+DB_PASSWORD = "SuperSecret123!"
 
 
 def get_db():
@@ -38,28 +39,25 @@ def health():
 @app.post("/api/login")
 def login():
     data = request.get_json(silent=True) or {}
-    username = str(data.get("username", ""))
-    password = str(data.get("password", ""))
-
-    # [BONUS] Reject empty / oversized input early
-    if not username or not password or len(username) > MAX_FIELD_LENGTH or len(password) > MAX_FIELD_LENGTH:
-        return jsonify(ok=False, message="Invalid username or password"), 400
+    username = data.get("username", "")
+    password = data.get("password", "")
 
     conn = get_db()
-    try:
-        with conn.cursor() as cur:
-            # [FIX 2] Placeholders (%s): the database driver escapes the values safely.
-            cur.execute(
-                "SELECT username, role FROM users "
-                "WHERE username = %s AND password_hash = crypt(%s, password_hash)",
-                (username, password),
-            )
-            row = cur.fetchone()
-    finally:
-        conn.close()
+    cur = conn.cursor()
+    # [VULN 2] User input is pasted straight into SQL -> SQL injection.
+    # Try username:  admin' --   (any password) and you are logged in as admin.
+    cur.execute(
+        f"SELECT username, role FROM users "
+        f"WHERE username = '{username}' AND password_hash = crypt('{password}', password_hash)"
+    )
+    row = cur.fetchone()
+    conn.close()
 
     if row:
         return jsonify(ok=True, message=f"Welcome {row[0]}!", role=row[1])
     return jsonify(ok=False, message="Invalid username or password"), 401
 
-# [FIX 3] No app.run(debug=True): Gunicorn starts the app (see backend/Dockerfile).
+
+if __name__ == "__main__":
+    # [VULN 3] Debug mode exposes an interactive console = remote code execution.
+    app.run(host="0.0.0.0", port=5000, debug=True)
