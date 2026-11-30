@@ -18,6 +18,10 @@ RUN apk add --no-cache openssl \
 
 # Stage 2: nginx + ModSecurity + OWASP CRS (official image, runs as non-root)
 FROM owasp/modsecurity-crs:nginx-alpine
+# Patch OS packages (CVE fixes), then drop back to the non-root nginx user
+USER root
+RUN apk upgrade --no-cache
+USER nginx
 COPY --from=certs /certs/ /etc/nginx/certs/
 
 ENV BACKEND=http://frontend:8080 \
