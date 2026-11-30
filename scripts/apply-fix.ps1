@@ -12,6 +12,7 @@ git add backend/app.py
 git commit -q -m "fix(security): remove hardcoded secret, parameterized SQL, no debug mode"
 if ($LASTEXITCODE -ne 0) { Write-Host "Nothing to commit - the fix is already applied." -ForegroundColor Yellow; exit 0 }
 
+Start-Sleep -Seconds 3   # let Docker Desktop sync the folder Jenkins reads from
 Write-Host "`n== Fix committed ==" -ForegroundColor Green
 git --no-pager log --oneline -2
 Write-Host @"
